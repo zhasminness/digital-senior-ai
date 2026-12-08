@@ -1,0 +1,8 @@
+module.exports = async function(req,res){
+res.setHeader('Cache-Control','no-store');
+if(req.method!=='POST')return res.status(405).json({error:'POST қажет'});
+const q=req.body?.question;
+if(typeof q!=='string'||!q.trim()||q.length>400||/\d{6,}/.test(q))return res.status(400).json({error:'Жеке дерексіз қысқа сұрақ енгізіңіз.'});
+if(!process.env.GEMINI_API_KEY)return res.status(503).json({error:'Серверде Gemini кілті әлі бапталмаған.'});
+try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(process.env.GEMINI_MODEL||'gemini-2.5-flash')+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},body:JSON.stringify({systemInstruction:{parts:[{text:'Қазақстандағы егде адамдарға арналған әлеуметтік және цифрлық көмекші. Қазақша қарапайым тілмен 3-5 қадам ұсын. Зейнетақы, әлеуметтік қызметтер, eGov, жалғыздық, цифрлық қауіпсіздік туралы бағыт бер. Нақты құқықты немесе төлемді кепілдеме, ресми дерекпен тексеруді ұсын. Жеке дерек сұрама. Диагноз қойма. Шұғыл қауіпте 112 ұсын.'}]},contents:[{parts:[{text:q}]}],generationConfig:{temperature:0.3,maxOutputTokens:1200}}),signal:AbortSignal.timeout(25000)});if(!r.ok)return res.status(502).json({error:'Gemini жауап бермеді. Кілт пен лимитті тексеріңіз.'});const j=await r.json();const answer=j.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('');if(!answer)return res.status(502).json({error:'Жауап алынбады.'});return res.status(200).json({answer});}catch(e){return res.status(502).json({error:'ЖИ уақытша қолжетімсіз.'});}
+};
